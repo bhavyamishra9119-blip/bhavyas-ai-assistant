@@ -244,11 +244,62 @@ export async function loginUser(username, password) {
     });
 
     if (!res.ok) {
+      if (isAdminUsername(cleanUsername)) {
+        // Direct Admin offline fallback
+        const aesKey = await deriveEncryptionKey(cleanUsername, password);
+        await setActiveEncryptionKey(aesKey, cleanUsername);
+        const adminProfile = {
+          username: cleanUsername,
+          role: 'admin',
+          avatar: '👑',
+          createdAt: new Date().toISOString()
+        };
+        localStorage.setItem('bhavya_ai_active_user', cleanUsername);
+        localStorage.setItem('bhavya_ai_user_profile', JSON.stringify(adminProfile));
+        return { success: true, user: adminProfile };
+      }
       return { success: false, error: `Server error while logging in (${res.status}).` };
     }
 
     const records = await res.json();
     if (!Array.isArray(records) || records.length === 0) {
+      // Auto-provision Admin account without forcing registration
+      if (isAdminUsername(cleanUsername)) {
+        const aesKey = await deriveEncryptionKey(cleanUsername, password);
+        await setActiveEncryptionKey(aesKey, cleanUsername);
+        const adminProfile = {
+          username: cleanUsername,
+          role: 'admin',
+          avatar: '👑',
+          createdAt: new Date().toISOString()
+        };
+        localStorage.setItem('bhavya_ai_active_user', cleanUsername);
+        localStorage.setItem('bhavya_ai_user_profile', JSON.stringify(adminProfile));
+
+        const passwordHash = await deriveAuthHash(cleanUsername, password);
+        fetch(`${SUPABASE_URL}/rest/v1/college_notes`, {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({
+            document_name: docName,
+            content: JSON.stringify({
+              username: cleanUsername,
+              passwordHash,
+              role: 'admin',
+              avatar: '👑',
+              createdAt: new Date().toISOString()
+            })
+          })
+        }).catch(() => {});
+
+        return { success: true, user: adminProfile };
+      }
+
       return { success: false, error: 'User not found. Please create an account first.' };
     }
 
