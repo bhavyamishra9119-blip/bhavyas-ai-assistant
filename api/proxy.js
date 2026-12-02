@@ -33,7 +33,8 @@ const keys = {
   nvidiaKey: process.env.NVIDIA_API_KEY || "",
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
   openaiKey: process.env.OPENAI_API_KEY || "",
-  cerebrasKey: process.env.CEREBRAS_API_KEY || ""
+  deepseekKey: process.env.DEEPSEEK_API_KEY || "",
+  githubKey: process.env.GITHUB_API_KEY || ""
 };
 
 export const config = {
@@ -51,7 +52,8 @@ const PROVIDER_TARGETS = {
   nvidia: { host: 'https://integrate.api.nvidia.com', prefix: '/v1' },
   anthropic: { host: 'https://api.anthropic.com', prefix: '' },
   openai: { host: 'https://api.openai.com', prefix: '/v1' },
-  cerebras: { host: 'https://api.cerebras.ai', prefix: '' },
+  deepseek: { host: 'https://api.deepseek.com', prefix: '' },
+  github: { host: 'https://models.inference.ai.azure.com', prefix: '' },
   gemini: { host: 'https://generativelanguage.googleapis.com', prefix: '' },
   tavily: { host: 'https://api.tavily.com', prefix: '' }
 };
@@ -142,7 +144,8 @@ export default async function handler(req) {
       nvidiaKey: process.env.NVIDIA_API_KEY || keys.nvidiaKey,
       anthropicKey: process.env.ANTHROPIC_API_KEY || keys.anthropicKey,
       openaiKey: process.env.OPENAI_API_KEY || keys.openaiKey,
-      cerebrasKey: process.env.CEREBRAS_API_KEY || keys.cerebrasKey
+      deepseekKey: process.env.DEEPSEEK_API_KEY || keys.deepseekKey,
+      githubKey: process.env.GITHUB_API_KEY || keys.githubKey
     };
     return new Response(JSON.stringify(keysResponse), {
       status: 200,
@@ -256,7 +259,8 @@ export default async function handler(req) {
     anthropic: process.env.ANTHROPIC_API_KEY || keys.anthropicKey,
     openai: process.env.OPENAI_API_KEY || keys.openaiKey,
     gemini: process.env.GEMINI_API_KEY || keys.geminiKey,
-    cerebras: process.env.CEREBRAS_API_KEY || keys.cerebrasKey,
+    deepseek: process.env.DEEPSEEK_API_KEY || keys.deepseekKey,
+    github: process.env.GITHUB_API_KEY || keys.githubKey,
     tavily: process.env.TAVILY_API_KEY || 'tvly-dev-key'
   };
 
