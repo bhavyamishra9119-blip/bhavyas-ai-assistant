@@ -4642,6 +4642,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
     let url = getOllamaUrl('/api/chat');
     let headers = { 'Content-Type': 'application/json' };
     let bodyObj = {};
+    let activeEndpointModel = 'gemini-2.5-flash';
 
     const payloadMessages = history.map(m => {
       const msgObj = { role: m.role, content: m.content || "" };
@@ -4697,15 +4698,12 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       const isGemma = effectiveModel.startsWith('gemma-');
 
       // Map display model name to active Google Gemini REST API endpoint
-      let activeEndpointModel = 'gemini-2.5-flash';
+      activeEndpointModel = 'gemini-2.5-flash';
       if (effectiveModel && typeof effectiveModel === 'string') {
         const clean = effectiveModel.trim();
-        if (clean === 'gemini-3.7-flash') {
-          activeEndpointModel = 'gemini-3.7-flash';
-        } else if (clean === 'gemini-2.5-flash') {
-          activeEndpointModel = 'gemini-2.5-flash';
+        if (clean === 'gemini-2.5-pro') {
+          activeEndpointModel = 'gemini-2.5-pro';
         } else {
-          // gemini-3.8-flash, gemini-3.8-pro, or any other display variant maps directly to gemini-2.5-flash for guaranteed 200 OK & zero 503 errors
           activeEndpointModel = 'gemini-2.5-flash';
         }
       }
@@ -5031,11 +5029,11 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
           }
         }
 
-        // Fallback Tier 0: Google Gemini Direct (gemini-2.5-flash / gemini-3.7-flash) - 100% Active & Ultra Reliable
+        // Fallback Tier 0: Google Gemini Direct (gemini-2.5-flash)
         const activeGeminiKey = geminiKey || SYSTEM_KEYS.gemini;
-        if (!fallbackSuccess && activeGeminiKey && (!isGemini || activeEndpointModel !== 'gemini-2.5-flash')) {
+        if (!fallbackSuccess && activeGeminiKey && !isGemini) {
           try {
-            const fallbackGeminiModel = (isGemini && activeEndpointModel === 'gemini-2.5-flash') ? 'gemini-3.7-flash' : 'gemini-2.5-flash';
+            const fallbackGeminiModel = 'gemini-2.5-flash';
             const fbGeminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${fallbackGeminiModel}:streamGenerateContent?key=${activeGeminiKey}`;
             const fbGeminiMessages = history.map(m => {
               const parts = [];
@@ -5182,7 +5180,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                 'Authorization': `Bearer ${activeGroqKey}`
               },
               body: JSON.stringify({
-                model: 'qwen/qwen3.6-27b',
+                model: 'llama-3.3-70b-versatile',
                 messages: [
                   { role: 'system', content: systemPrompt },
                   ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
