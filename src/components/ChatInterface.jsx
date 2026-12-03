@@ -2087,7 +2087,7 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
 
   const [inputText,      setInputText]      = useState('');
   const [models,         setModels]         = useState([]);
-  const [selectedModel,  setSelectedModel]  = useState(() => safeStorageGet('bhavya_ai_selected_model') || 'codestral-latest');
+  const [selectedModel,  setSelectedModel]  = useState(() => safeStorageGet('bhavya_ai_selected_model') || 'openai/gpt-oss-120b');
 
   useEffect(() => {
     if (selectedModel) {
@@ -2106,7 +2106,7 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
     return SPECIALIST_ASSISTANTS.find(s => s.id === activeSpecialist) || SPECIALIST_ASSISTANTS[0];
   }, [activeSpecialist]);
 
-  const [thinkingMode,   setThinkingMode]   = useState(() => safeStorageGet('bhavya_ai_thinking_mode') || 'deep');
+  const [thinkingMode,   setThinkingMode]   = useState(() => safeStorageGet('bhavya_ai_thinking_mode') || 'fast');
   const [suiteDropOpen,  setSuiteDropOpen]  = useState(false);
   const suiteDropRef                       = useRef(null);
 
@@ -4049,55 +4049,55 @@ async function fetchLiveWebSearch(query) {
     const altQuery = encodeURIComponent(words.filter(w => !['repo', 'github', 'repository'].includes(w.toLowerCase())).slice(0, 5).join(' ') || distilledQuery);
     const searchTarget = (words.length >= 4) ? keywordQuery : encoded;
 
-    // 1. GitHub Repository Search API
-    try {
-      const ghRes = await fetch(`https://api.github.com/search/repositories?q=${altQuery}&sort=stars&order=desc`);
-      if (ghRes.ok) {
-        const ghData = await ghRes.json();
-        if (ghData.items && ghData.items.length > 0) {
-          ghData.items.slice(0, 3).forEach(repo => {
-            snippets.push(`[GitHub Repository: ${repo.full_name} | ⭐ ${repo.stargazers_count}]\nDescription: ${repo.description || 'N/A'}\nURL: ${repo.html_url}`);
-          });
-        }
+    const timedFetchJson = async (targetUrl) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2500);
+      try {
+        const res = await fetch(targetUrl, { signal: ctrl.signal });
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (e) {}
+    };
 
-    // 2. Tavily AI Search & DuckDuckGo via Same-Origin Serverless Proxy
-    try {
-      const ddgRes = await fetch(`/api/search?q=${searchTarget}`);
-      if (ddgRes.ok) {
-        const data = await ddgRes.json();
-        if (data.results && data.results.length > 0) {
-          data.results.forEach(item => {
-            snippets.push(`[Web Source: ${item.title} | ${item.url}]\n${item.snippet}`);
-          });
-          if (data.answer) {
-            snippets.unshift(`[AI Research Summary: Tavily Deep Search]\n${data.answer}`);
-          }
-        } else if (data.AbstractText) {
-          snippets.push(`[Source: ${data.AbstractURL || 'DuckDuckGo'}]\n${data.AbstractText}`);
-        }
-        if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-          data.RelatedTopics.slice(0, 3).forEach(topic => {
-            if (topic.Text) snippets.push(`- ${topic.Text}`);
-          });
-        }
-      }
-    } catch (e) {}
+    const [ghData, ddgData, wikiData] = await Promise.all([
+      timedFetchJson(`https://api.github.com/search/repositories?q=${altQuery}&sort=stars&order=desc`),
+      timedFetchJson(`/api/search?q=${searchTarget}`),
+      timedFetchJson(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${keywordQuery}&format=json&origin=*`)
+    ]);
 
-    // 3. Wikipedia Search API
-    try {
-      const wikiRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${keywordQuery}&format=json&origin=*`);
-      if (wikiRes.ok) {
-        const wikiData = await wikiRes.json();
-        if (wikiData.query && wikiData.query.search && wikiData.query.search.length > 0) {
-          wikiData.query.search.slice(0, 2).forEach(item => {
-            const cleanSnippet = item.snippet.replace(/<[^>]*>?/gm, '');
-            snippets.push(`[Wikipedia: ${item.title}]\n${cleanSnippet}`);
-          });
+    if (ghData?.items?.length > 0) {
+      ghData.items.slice(0, 3).forEach(repo => {
+        snippets.push(`[GitHub Repository: ${repo.full_name} | ⭐ ${repo.stargazers_count}]\nDescription: ${repo.description || 'N/A'}\nURL: ${repo.html_url}`);
+      });
+    }
+
+    if (ddgData) {
+      if (ddgData.results?.length > 0) {
+        ddgData.results.forEach(item => {
+          snippets.push(`[Web Source: ${item.title} | ${item.url}]\n${item.snippet}`);
+        });
+        if (ddgData.answer) {
+          snippets.unshift(`[AI Research Summary: Tavily Deep Search]\n${ddgData.answer}`);
         }
+      } else if (ddgData.AbstractText) {
+        snippets.push(`[Source: ${ddgData.AbstractURL || 'DuckDuckGo'}]\n${ddgData.AbstractText}`);
       }
-    } catch (e) {}
+      if (ddgData.RelatedTopics?.length > 0) {
+        ddgData.RelatedTopics.slice(0, 3).forEach(topic => {
+          if (topic.Text) snippets.push(`- ${topic.Text}`);
+        });
+      }
+    }
+
+    if (wikiData?.query?.search?.length > 0) {
+      wikiData.query.search.slice(0, 2).forEach(item => {
+        const cleanSnippet = item.snippet.replace(/<[^>]*>?/gm, '');
+        snippets.push(`[Wikipedia: ${item.title}]\n${cleanSnippet}`);
+      });
+    }
 
     if (snippets.length > 0) {
       return snippets.join('\n\n');
@@ -4118,6 +4118,17 @@ async function fetchLiveWebSearch(query) {
     isGeneratingRef.current = true;
     const startTime = Date.now();
     const isFastMode = thinkingMode === 'fast';
+    const rawLastUserText = (rawHistory.filter(m => m.role === 'user').slice(-1)[0]?.content || '').trim();
+    const cleanedGreetingText = rawLastUserText.toLowerCase().replace(/[^\w\s]/g, '').trim();
+    const CASUAL_GREETINGS = new Set([
+      'hi', 'hii', 'hiii', 'hello', 'hey', 'heya', 'hiya', 'hola', 'namaste', 'yo',
+      'good morning', 'good afternoon', 'good evening', 'good night', 'howdy', 'sup',
+      'whats up', 'how are you', 'how r u', 'who are you', 'ok', 'okay', 'thanks', 'thank you', 'thx', 'cool', 'nice', 'bye'
+    ]);
+    const hasMediaOrDocs = rawHistory.some(m => (m.images && m.images.length > 0) || m.image) || (uploadedDocs && uploadedDocs.some(d => d.ext === 'pdf' && d.base64Data));
+    const isCasualGreeting = !hasMediaOrDocs && !isWebSearchActive && !isDeepModeActive && !isDeepResearch && (
+      CASUAL_GREETINGS.has(cleanedGreetingText) || (cleanedGreetingText.length > 0 && cleanedGreetingText.length <= 16 && cleanedGreetingText.split(/\s+/).length <= 3 && !/[{}()=<>]|code|fix|bug|error|sql|api/i.test(rawLastUserText))
+    );
 
     const specialistDirective = `
 ══════════════════════════════════════════════════════════════════
@@ -4128,7 +4139,9 @@ ${currentSpecialist.systemPrompt}
 
     let systemPrompt;
 
-    if (isFastMode && (!currentSpecialist || currentSpecialist.id === 'general')) {
+    if (isCasualGreeting) {
+      systemPrompt = `You are Bhavya's AI Assistant. Reply directly, naturally, and concisely in 1-2 short sentences with zero filler or internal monologue.`;
+    } else if (isFastMode && (!currentSpecialist || currentSpecialist.id === 'general')) {
       // ⚡ FAST MODE: crisp, direct, visual formatting, 100% accurate and factually grounded
       systemPrompt = `${specialistDirective}\n\n${CORE_CHATGPT_RESPONSE_ENGINE}
 Current Year: 2026.
@@ -4206,15 +4219,19 @@ CRITICAL SPEED & ACCURACY MANDATE:
       genius: `\n\n[AI REASONING MODE: QUANTUM GENIUS ARCHITECT MODE ⚡]\nAct as a principal software architect and polymath genius. Formulate comprehensive architectural reasoning and execute a 3-point pre-flight sanity check inside <think>...</think> tags before presenting production-grade, enterprise-ready solutions with complete trade-off evaluations.`
     };
 
-    systemPrompt += THINKING_MODE_DIRECTIVES[thinkingMode] || THINKING_MODE_DIRECTIVES.deep;
+    if (!isCasualGreeting) {
+      systemPrompt += THINKING_MODE_DIRECTIVES[thinkingMode] || THINKING_MODE_DIRECTIVES.fast;
+    }
 
-    systemPrompt += `\n\n[PRECISION & PRODUCTION CODE CONTRACT]
+    if (!isCasualGreeting) {
+      systemPrompt += `\n\n[PRECISION & PRODUCTION CODE CONTRACT]
 - SKIP THE BASICS MANDATE (CRITICAL): NEVER explain elementary textbook definitions, obvious concepts, or beginner tutorials (e.g. what is an array, what is a loop, what is a function). The user is an advanced software engineer / computer science student who already knows the fundamentals. Go straight into the technical depth, underlying mechanics, edge cases, and high-performance trade-offs.
 - CODE PRESERVATION MANDATE (CRITICAL): When reviewing, debugging, or fixing user-provided code, ALWAYS preserve the user's original logic, variable names, function signatures, and algorithmic approach. Surgically fix the bug IN-PLACE directly inside their code. NEVER discard their code or generate an entirely different algorithm/solution from scratch unless the user explicitly requests an alternative.
 - Fenced Code Blocks: Always specify the explicit language tag (e.g. \`\`\`html, \`\`\`cpp, \`\`\`python). Never output raw un-fenced markup or bare code.
 - 100% Complete & Runnable: Zero truncation, zero "// TODO", zero "// ... rest of code".
 - Strict Zero-Clutter Commenting: ONLY place a 1-line comment directly on the exact line(s) where you fixed or added logic. Unchanged lines must have NO comments. All comments render in green.
 - KaTeX Math Formatting: Inline math MUST use $...$ (no internal spaces, e.g. $O(N)$); display formulas MUST use $...$ on their own dedicated blank lines. Never emit raw LaTeX outside dollar delimiters.`;
+    }
 
     const COACH_ENFORCEMENT_DIRECTIVES = {
       soft: `\n\n═══════════════════════════════════════════════════════════
@@ -4312,7 +4329,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       history = recentHistory;
     }
 
-    if (isWebSearchEnabled && !isFastMode && history.length > 0) {
+    if (!isCasualGreeting && isWebSearchActive && !isFastMode && history.length > 0) {
       const lastUserMsg = history[history.length - 1];
       if (lastUserMsg && lastUserMsg.role === 'user' && lastUserMsg.content) {
         const rawTxt = lastUserMsg.content.trim().toLowerCase().replace(/[^\w\s]/gi, '');
@@ -4514,7 +4531,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       : isGitHub ? 'github'
       : 'gemini';
 
-    if ((isLocal && !isConnected) || selectedModel === 'free' || selectedModel === 'openrouter/free') {
+    if (isLocal && !isConnected) {
       isOpenAICompatible = true;
       isGroq = true;
     }
@@ -4592,7 +4609,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
         }
       }
 
-      url = `https://generativelanguage.googleapis.com/v1beta/models/${activeEndpointModel}:streamGenerateContent?key=${geminiKey || SYSTEM_KEYS.gemini}`;
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${activeEndpointModel}:streamGenerateContent?alt=sse&key=${geminiKey || SYSTEM_KEYS.gemini}`;
 
       if (isGemma) {
         bodyObj = {
@@ -4605,10 +4622,10 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       } else {
         const geminiGenConfig = {
           temperature: effectiveTemperature,
-          maxOutputTokens: 8192
+          maxOutputTokens: isCasualGreeting ? 512 : 8192
         };
-        if (isFastMode) {
-          geminiGenConfig.thinkingConfig = { thinkingBudget: 0 };
+        if (isFastMode || isCasualGreeting || activeEndpointModel === 'gemini-2.5-flash') {
+          geminiGenConfig.thinkingConfig = { thinkingBudget: isCasualGreeting || isFastMode ? 0 : 1024 };
         }
         bodyObj = {
           contents: geminiMessages,
@@ -4631,10 +4648,10 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
         url = '/api/openrouter/api/v1/chat/completions';
         key = openRouterKey || SYSTEM_KEYS.openRouter;
       } else if (isCohere) {
-        url = 'https://api.cohere.com/v2/chat';
+        url = '/api/cohere/v2/chat';
         key = cohereKey || SYSTEM_KEYS.cohere;
       } else if (isMistral) {
-        url = 'https://api.mistral.ai/v1/chat/completions';
+        url = '/api/mistral/v1/chat/completions';
         key = mistralKey || SYSTEM_KEYS.mistral;
       } else if (isNvidia) {
         url = '/api/nvidia/chat/completions';
@@ -4696,7 +4713,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       bodyObj = {
         model: finalModel,
         messages: openAIMessages,
-        max_tokens: isFastMode ? 4096 : 8192,
+        max_tokens: isCasualGreeting ? 512 : (isFastMode ? 4096 : 8192),
         temperature: effectiveTemperature,
         stream: true
       };
@@ -4761,50 +4778,74 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       if (primaryFailed || !res || !res.ok) {
         let fallbackSuccess = false;
 
-        // 🎯 TIER-SPECIFIC RUNNER-UP FAILOVER:
-        // 1. Fast Mode: Primary groq/compound-mini fails -> Runner-up gemini-2.5-flash
-        if (!fallbackSuccess && (selectedModel === 'groq/compound-mini' || isFastMode)) {
-          const activeGeminiKey = geminiKey || SYSTEM_KEYS.gemini;
-          if (activeGeminiKey) {
-            try {
-              console.log("⚡ Fast Mode Failover: Redirecting to gemini-2.5-flash...");
-              const fbUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?key=${activeGeminiKey}`;
-              const fbRes = await fetch(fbUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: geminiMessages,
-                  systemInstruction: { parts: [{ text: systemPrompt }] },
-                  generationConfig: {
-                    temperature: effectiveTemperature,
-                    maxOutputTokens: 8192,
-                    thinkingConfig: { thinkingBudget: 0 }
-                  },
-                  safetySettings: [
-                    { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" }
-                  ]
-                })
-              });
-              if (fbRes.ok) {
-                res = fbRes;
-                fallbackSuccess = true;
-                activeStreamType = 'gemini';
-              }
-            } catch (e) {
-              console.warn("Fast mode runner-up fallback error:", e);
+        // 🎯 FASTEST FAILOVER FIRST: Groq LPU (openai/gpt-oss-120b ~0.5-0.8s)
+        if (!fallbackSuccess && !isGroq) {
+          try {
+            const activeGroqKey = groqKey || SYSTEM_KEYS.groq || '';
+            const groqUrl = isMobileAppEnv ? 'https://bhavyas-ai-assistant.vercel.app/api/groq/openai/v1/chat/completions' : '/api/groq/openai/v1/chat/completions';
+            const fbRes = await fetch(groqUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(activeGroqKey ? { 'Authorization': `Bearer ${activeGroqKey}` } : {})
+              },
+              body: JSON.stringify({
+                model: 'openai/gpt-oss-120b',
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
+                ],
+                max_tokens: isCasualGreeting ? 512 : 8192,
+                stream: true
+              })
+            });
+            if (fbRes.ok) {
+              res = fbRes;
+              fallbackSuccess = true;
+              activeStreamType = 'openai_compatible';
             }
+          } catch (e) {
+            console.warn("Groq fast failover notice:", e);
           }
         }
 
-        // Fallback Tier 0: Google Gemini Direct (gemini-2.5-flash)
+        // Fallback Tier 1: Mistral AI via proxy (codestral-latest ~0.5s)
+        if (!fallbackSuccess && !isMistral) {
+          try {
+            const activeMistralKey = mistralKey || SYSTEM_KEYS.mistral || '';
+            const mistralUrl = isMobileAppEnv ? 'https://bhavyas-ai-assistant.vercel.app/api/mistral/v1/chat/completions' : '/api/mistral/v1/chat/completions';
+            const fbRes = await fetch(mistralUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(activeMistralKey ? { 'Authorization': `Bearer ${activeMistralKey}` } : {})
+              },
+              body: JSON.stringify({
+                model: 'codestral-latest',
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
+                ],
+                max_tokens: isCasualGreeting ? 512 : 8192,
+                stream: true
+              })
+            });
+            if (fbRes.ok) {
+              res = fbRes;
+              fallbackSuccess = true;
+              activeStreamType = 'openai_compatible';
+            }
+          } catch (e) {
+            console.warn("Mistral fallback notice:", e);
+          }
+        }
+
+        // Fallback Tier 2: Google Gemini SSE (gemini-2.5-flash, thinkingBudget: 0)
         const activeGeminiKey = geminiKey || SYSTEM_KEYS.gemini;
         if (!fallbackSuccess && activeGeminiKey && !isGemini) {
           try {
             const fallbackGeminiModel = 'gemini-2.5-flash';
-            const fbGeminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${fallbackGeminiModel}:streamGenerateContent?key=${activeGeminiKey}`;
+            const fbGeminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${fallbackGeminiModel}:streamGenerateContent?alt=sse&key=${activeGeminiKey}`;
             const fbGeminiMessages = history.map(m => {
               const parts = [];
               const allImgs = m.images && m.images.length > 0 ? m.images : (m.image ? [m.image] : []);
@@ -4832,8 +4873,8 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                 systemInstruction: { parts: [{ text: systemPrompt }] },
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 8192,
-                  ...(isFastMode ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+                  maxOutputTokens: isCasualGreeting ? 512 : 8192,
+                  thinkingConfig: { thinkingBudget: 0 }
                 }
               })
             });
@@ -4847,17 +4888,16 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
           }
         }
 
-        // Fallback Tier 1: OpenRouter Direct (google/gemini-2.5-flash) - 100% Active & Highly Reliable
+        // Fallback Tier 3: OpenRouter via proxy (openrouter/free)
         const activeOrKey = openRouterKey || SYSTEM_KEYS.openRouter || "";
-        if (!fallbackSuccess && activeOrKey) {
+        if (!fallbackSuccess) {
           try {
-            const fbRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            const orUrl = isMobileAppEnv ? 'https://bhavyas-ai-assistant.vercel.app/api/openrouter/api/v1/chat/completions' : '/api/openrouter/api/v1/chat/completions';
+            const fbRes = await fetch(orUrl, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${activeOrKey}`,
-                'HTTP-Referer': 'https://bhavyas-ai-assistant.vercel.app',
-                'X-Title': 'Bhavyas AI Assistant'
+                ...(activeOrKey ? { 'Authorization': `Bearer ${activeOrKey}` } : {})
               },
               body: JSON.stringify({
                 model: 'openrouter/free',
@@ -4865,7 +4905,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                   { role: 'system', content: systemPrompt },
                   ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
                 ],
-                max_tokens: 8192,
+                max_tokens: isCasualGreeting ? 512 : 8192,
                 stream: true
               })
             });
@@ -4879,15 +4919,16 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
           }
         }
 
-        // Fallback Tier 2: Cohere Direct (command-r-plus-08-2024) - 100% Active & Ultra Fast
+        // Fallback Tier 4: Cohere via proxy (command-r-plus-08-2024)
         const activeCohereKey = cohereKey || SYSTEM_KEYS.cohere || "";
-        if (!fallbackSuccess && activeCohereKey) {
+        if (!fallbackSuccess) {
           try {
-            const fbRes = await fetch('https://api.cohere.com/v2/chat', {
+            const cohereUrl = isMobileAppEnv ? 'https://bhavyas-ai-assistant.vercel.app/api/cohere/v2/chat' : '/api/cohere/v2/chat';
+            const fbRes = await fetch(cohereUrl, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${activeCohereKey}`
+                ...(activeCohereKey ? { 'Authorization': `Bearer ${activeCohereKey}` } : {})
               },
               body: JSON.stringify({
                 model: 'command-r-plus-08-2024',
@@ -4895,7 +4936,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                   { role: 'system', content: systemPrompt },
                   ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
                 ],
-                max_tokens: 8192,
+                max_tokens: isCasualGreeting ? 512 : 8192,
                 stream: true
               })
             });
@@ -4906,66 +4947,6 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
             }
           } catch (e) {
             console.warn("Cohere fallback notice:", e);
-          }
-        }
-
-        // Fallback Tier 3: Mistral AI Direct (codestral-latest)
-        const activeMistralKey = mistralKey || SYSTEM_KEYS.mistral || "";
-        if (!fallbackSuccess && activeMistralKey) {
-          try {
-            const fbRes = await fetch('https://api.mistral.ai/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${activeMistralKey}`
-              },
-              body: JSON.stringify({
-                model: 'codestral-latest',
-                messages: [
-                  { role: 'system', content: systemPrompt },
-                  ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
-                ],
-                max_tokens: 8192,
-                stream: true
-              })
-            });
-            if (fbRes.ok) {
-              res = fbRes;
-              fallbackSuccess = true;
-              activeStreamType = 'openai_compatible';
-            }
-          } catch (e) {
-            console.warn("Mistral fallback notice:", e);
-          }
-        }
-
-        // Fallback Tier 4: Groq Direct (qwen/qwen3.6-27b)
-        const activeGroqKey = groqKey || SYSTEM_KEYS.groq || "";
-        if (!fallbackSuccess && activeGroqKey) {
-          try {
-            const fbRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${activeGroqKey}`
-              },
-              body: JSON.stringify({
-                model: 'openai/gpt-oss-120b',
-                messages: [
-                  { role: 'system', content: systemPrompt },
-                  ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
-                ],
-                max_tokens: 8192,
-                stream: true
-              })
-            });
-            if (fbRes.ok) {
-              res = fbRes;
-              fallbackSuccess = true;
-              activeStreamType = 'openai_compatible';
-            }
-          } catch (e) {
-            console.warn("Groq fallback notice:", e);
           }
         }
 
@@ -5185,7 +5166,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                   'X-Title': 'Bhavyas AI Assistant'
                 },
                 body: JSON.stringify({
-                  model: 'google/gemini-2.5-flash',
+                  model: 'openrouter/free',
                   messages: [
                     { role: 'system', content: systemPrompt },
                     ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
