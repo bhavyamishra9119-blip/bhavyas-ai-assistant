@@ -2816,6 +2816,16 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
   const [geminiKey, setGeminiKey] = useState(() => getCleanGeminiKey(safeStorageGet('bhavya_global_gemini_key') || safeStorageGet('bhavya_ai_gemini_key') || safeStorageGet('bhavya_ai_gemini_api_key')));
   const [groqKey, setGroqKey] = useState(() => safeStorageGet('bhavya_global_groq_key') || safeStorageGet('bhavya_ai_groq_key') || safeStorageGet('bhavya_ai_groq_api_key') || SYSTEM_KEYS.groq);
   const [openRouterKey, setOpenRouterKey] = useState(() => safeStorageGet('bhavya_global_openrouter_key') || safeStorageGet('bhavya_ai_openrouter_key') || safeStorageGet('bhavya_ai_openrouter_api_key') || SYSTEM_KEYS.openRouter);
+  const [cohereKey, setCohereKey] = useState(() =>  SYSTEM_KEYS.cohere);
+  const [huggingFaceKey, setHuggingFaceKey] = useState(() =>  SYSTEM_KEYS.huggingFace);
+  const [mistralKey, setMistralKey] = useState(() =>  SYSTEM_KEYS.mistral);
+  const [sambaNovaKey, setSambaNovaKey] = useState(() =>  SYSTEM_KEYS.sambaNova);
+  const [nvidiaKey, setNvidiaKey] = useState(() =>  SYSTEM_KEYS.nvidia);
+  const [zenmuxKey, setZenmuxKey] = useState(() =>  SYSTEM_KEYS.zenmux);
+  const [anthropicKey, setAnthropicKey] = useState(() =>  SYSTEM_KEYS.anthropic);
+  const [openaiKey, setOpenaiKey] = useState(() =>  SYSTEM_KEYS.openai);
+  const [deepseekKey, setDeepseekKey] = useState(() => safeStorageGet('bhavya_global_deepseek_key') || safeStorageGet('deepseek_api_key') || SYSTEM_KEYS.deepseek);
+  const [githubKey, setGithubKey] = useState(() => safeStorageGet('bhavya_global_github_key') || safeStorageGet('github_token') || SYSTEM_KEYS.github);
 
   // Sync to shared cross-app global storage whenever keys change (Pillar 1: Single Source of Truth)
   useEffect(() => {
@@ -2838,16 +2848,6 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
       safeStorageSet('bhavya_global_github_key', githubKey);
     }
   }, [geminiKey, groqKey, openRouterKey, deepseekKey, githubKey]);
-  const [cohereKey, setCohereKey] = useState(() =>  SYSTEM_KEYS.cohere);
-  const [huggingFaceKey, setHuggingFaceKey] = useState(() =>  SYSTEM_KEYS.huggingFace);
-  const [mistralKey, setMistralKey] = useState(() =>  SYSTEM_KEYS.mistral);
-  const [sambaNovaKey, setSambaNovaKey] = useState(() =>  SYSTEM_KEYS.sambaNova);
-  const [nvidiaKey, setNvidiaKey] = useState(() =>  SYSTEM_KEYS.nvidia);
-  const [zenmuxKey, setZenmuxKey] = useState(() =>  SYSTEM_KEYS.zenmux);
-  const [anthropicKey, setAnthropicKey] = useState(() =>  SYSTEM_KEYS.anthropic);
-  const [openaiKey, setOpenaiKey] = useState(() =>  SYSTEM_KEYS.openai);
-  const [deepseekKey, setDeepseekKey] = useState(() => safeStorageGet('bhavya_global_deepseek_key') || safeStorageGet('deepseek_api_key') || SYSTEM_KEYS.deepseek);
-  const [githubKey, setGithubKey] = useState(() => safeStorageGet('bhavya_global_github_key') || safeStorageGet('github_token') || SYSTEM_KEYS.github);
   const [customInstructions, setCustomInstructions] = useState(() => {
     const saved = null;
     return saved !== null ? saved : DEFAULT_CUSTOM_INSTRUCTIONS;
