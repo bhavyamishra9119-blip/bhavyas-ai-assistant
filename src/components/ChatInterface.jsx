@@ -207,22 +207,17 @@ const ANTHROPIC_MODELS = [
 ];
 
 const GROQ_MODELS = [
-  'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
-  'mixtral-8x7b-32768',
-  'deepseek-ai/deepseek-v4-flash'
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b'
 ];
 
 const OPENROUTER_MODELS = [
-  'deepseek/deepseek-r1',
-  'qwen/qwen-3.8-max',
-  'qwen/qwen-2.5-coder-32b-instruct',
-  'stepfun-ai/step-3.7-flash',
-  'poolside/laguna-xs-2',
-  'minimax/minimax-m3',
-  'z-ai/glm-5.2',
-  'moonshotai/kimi-k2.6',
-  'openrouter/free'
+  'openrouter/free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'google/gemma-4-31b-it:free',
+  'z-ai/glm-5.4',
+  'minimax/minimax-m4'
 ];
 
 const COHERE_MODELS = [
@@ -234,19 +229,18 @@ const COHERE_MODELS = [
 ];
 
 const MISTRAL_MODELS = [
-  'mistral-large-latest',
+  'codestral-latest',
+  'open-mistral-nemo',
   'mistral-medium-latest',
   'mistral-small-latest',
-  'codestral-latest',
-  'pixtral-large-latest',
-  'open-mistral-7b'
+  'mistral-large-latest'
 ];
 
 const SAMBANOVA_MODELS = [
-  'DeepSeek-R1-Distill-Llama-70B',
-  'DeepSeek-V3',
-  'Meta-Llama-3.1-405B-Instruct',
-  'gpt-oss-120b'
+  'gpt-oss-120b',
+  'gemma-4-31B-it',
+  'MiniMax-M3.1-Flash',
+  'GLM-5.3'
 ];
 
 const HUGGINGFACE_MODELS = [
@@ -256,15 +250,15 @@ const HUGGINGFACE_MODELS = [
 ];
 
 const NVIDIA_MODELS = [
-  'nvidia/llama-3.1-nemotron-70b-instruct',
-  'nvidia/nemotron-4-340b-instruct',
-  'nvidia/mistral-nemo-12b-instruct',
-  'nvidia/llama-3.2-11b-vision-instruct'
+  'nvidia/nemotron-3.5-lightning-30b-a3b',
+  'nvidia/nemotron-3-ultra-550b-a55b',
+  'mistralai/mistral-large-4-1t-a52b',
+  'minimaxai/minimax-m3.1-flash'
 ];
 
 const META_MODELS = [
-  'meta/llama-3.3-70b-instruct',
-  'meta/llama-3.1-8b-instruct'
+  'nvidia/nemotron-3.5-super-vl-120b-a12b',
+  'google/gemma-3-12b-it'
 ];
 
 const MICROSOFT_MODELS = [
@@ -274,9 +268,10 @@ const MICROSOFT_MODELS = [
 ];
 
 const ZENMUX_MODELS = [
+  'z-ai/glm-4.7-flash-free',
+  'z-ai/glm-4.6v-flash-free',
   'x-ai/grok-4.6',
-  'x-ai/grok-4.5',
-  'x-ai/grok-2-1212'
+  'x-ai/grok-4.5'
 ];
 
 const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
@@ -3675,7 +3670,6 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
           setTimeout(() => setThemeToast(''), 2000);
         } else {
           setShowSettingsModal(false);
-          setShowSearchModal(false);
           setShowKnowledgeModal(false);
           setShowCanvas(false);
         }
@@ -4805,20 +4799,20 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
 
       let finalModel = selectedModel.startsWith('openrouter::') ? selectedModel.replace('openrouter::', '') : selectedModel;
       if (isGitHub && finalModel.startsWith('github/')) finalModel = finalModel.replace(/^github\//, '');
-      if (finalModel === 'mistral') finalModel = 'mistral-large-latest';
-      if (finalModel === 'llama-3.1-8b-instruct') finalModel = isNvidia ? 'meta/llama-3.1-8b-instruct' : 'llama-3.1-8b-instant';
-      if (finalModel === 'llama-3.1-70b-instruct') finalModel = isNvidia ? 'meta/llama-3.1-70b-instruct' : 'llama-3.3-70b-versatile';
-      if (finalModel === 'llama-3.3-70b-instruct') finalModel = isSambaNova ? 'Meta-Llama-3.3-70B-Instruct' : 'llama-3.3-70b-versatile';
+      if (finalModel === 'mistral') finalModel = 'codestral-latest';
+      if (finalModel === 'llama-3.1-8b-instruct') finalModel = isNvidia ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : 'openai/gpt-oss-20b';
+      if (finalModel === 'llama-3.1-70b-instruct') finalModel = isNvidia ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : 'openai/gpt-oss-120b';
+      if (finalModel === 'llama-3.3-70b-instruct') finalModel = isSambaNova ? 'gpt-oss-120b' : 'openai/gpt-oss-120b';
       
-      // Override model for free or offline local models to OpenRouter Gemini 2.5 Flash
+      // Override model for free or offline local models to OpenRouter free router
       if (finalModel === 'free' || finalModel === 'openrouter/free' || (isLocal && !isConnected)) {
         isOpenRouter = true;
-        url = 'https://openrouter.ai/api/v1/chat/completions';
+        url = '/api/openrouter/api/v1/chat/completions';
         key = openRouterKey || SYSTEM_KEYS.openRouter;
         headers['Authorization'] = `Bearer ${key}`;
         headers['HTTP-Referer'] = 'https://bhavyas-ai-assistant.vercel.app';
         headers['X-Title'] = 'Bhavyas AI Assistant';
-        finalModel = 'google/gemini-2.5-flash';
+        finalModel = 'openrouter/free';
       }
 
       bodyObj = {
@@ -5090,7 +5084,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                 'X-Title': 'Bhavyas AI Assistant'
               },
               body: JSON.stringify({
-                model: 'google/gemini-2.5-flash',
+                model: 'openrouter/free',
                 messages: [
                   { role: 'system', content: systemPrompt },
                   ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
@@ -5180,7 +5174,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                 'Authorization': `Bearer ${activeGroqKey}`
               },
               body: JSON.stringify({
-                model: 'llama-3.3-70b-versatile',
+                model: 'openai/gpt-oss-120b',
                 messages: [
                   { role: 'system', content: systemPrompt },
                   ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
