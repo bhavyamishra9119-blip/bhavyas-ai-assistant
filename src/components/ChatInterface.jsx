@@ -188,24 +188,6 @@ const GEMINI_MODELS = [
   'gemma-2-9b-it'
 ];
 
-const OPENAI_MODELS = [
-  'gpt-5.6-sol',
-  'gpt-4o',
-  'gpt-4o-mini',
-  'o3-mini',
-  'o1',
-  'o1-mini',
-  'gpt-4-turbo'
-];
-
-const ANTHROPIC_MODELS = [
-  'claude-3-7-sonnet-latest',
-  'claude-3-5-sonnet-20241022',
-  'claude-3-5-haiku-20241022',
-  'claude-opus-5',
-  'claude-fable-5-1'
-];
-
 const GROQ_MODELS = [
   'openai/gpt-oss-120b',
   'openai/gpt-oss-20b',
@@ -232,21 +214,7 @@ const MISTRAL_MODELS = [
   'codestral-latest',
   'open-mistral-nemo',
   'mistral-medium-latest',
-  'mistral-small-latest',
-  'mistral-large-latest'
-];
-
-const SAMBANOVA_MODELS = [
-  'gpt-oss-120b',
-  'gemma-4-31B-it',
-  'MiniMax-M3.1-Flash',
-  'GLM-5.3'
-];
-
-const HUGGINGFACE_MODELS = [
-  'HuggingFaceH4/zephyr-7b-beta',
-  'Qwen/Qwen2.5-72B-Instruct',
-  'deepseek-ai/DeepSeek-Coder-V2-Instruct'
+  'mistral-small-latest'
 ];
 
 const NVIDIA_MODELS = [
@@ -274,13 +242,10 @@ const ZENMUX_MODELS = [
   'x-ai/grok-4.5'
 ];
 
-const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 const GITHUB_MODELS = ['github/gpt-4o-mini', 'github/Phi-4'];
 
 // Compatibility aliases
 const STANDARD_GEMINI_MODELS = [...GEMINI_MODELS];
-const STANDARD_OPENAI_MODELS = [...OPENAI_MODELS];
-const STANDARD_ANTHROPIC_MODELS = [...ANTHROPIC_MODELS];
 const STANDARD_GROQ_MODELS = [...GROQ_MODELS];
 const STANDARD_MISTRAL_MODELS = [...MISTRAL_MODELS];
 const STANDARD_OPENROUTER_MODELS = [...OPENROUTER_MODELS];
@@ -289,8 +254,6 @@ const STANDARD_ZENMUX_MODELS = [...ZENMUX_MODELS];
 const STANDARD_NVIDIA_MODELS = [...NVIDIA_MODELS];
 const STANDARD_META_MODELS = [...META_MODELS];
 const STANDARD_MICROSOFT_MODELS = [...MICROSOFT_MODELS];
-const STANDARD_SAMBANOVA_MODELS = [...SAMBANOVA_MODELS];
-const STANDARD_HUGGINGFACE_MODELS = [...HUGGINGFACE_MODELS];
 
 // ══════════════════════════════════════════════════════════════════
 // [SECTION 3]: TELEMETRY & PERSISTENT USER MEMORY
@@ -1369,27 +1332,25 @@ function getBestModelForTier(tier, allModels) {
       'gemini-3.7-flash',
       'gpt-4o',
       'gemini-2.5-flash',
-      'llama-3.3-70b-versatile',
-      'claude-3-7-sonnet-latest',
+      'openai/gpt-oss-120b',
+      'gemini-2.5-flash',
       'openrouter/free'
     ];
     for (const target of targets) {
       const match = lowerModels.find(m => m.lower === target || (m.lower.includes(target) && !m.lower.includes('-lite')));
       if (match) return match.original;
     }
-    const balancedCat = lowerModels.filter(m => !m.lower.includes('lite') && (m.lower.includes('70b') || m.lower.includes('flash') || m.lower.includes('4o')));
+    const balancedCat = lowerModels.filter(m => !m.lower.includes('lite') && (m.lower.includes('120b') || m.lower.includes('flash') || m.lower.includes('4o')));
     if (balancedCat.length > 0) return balancedCat[0].original;
     return allModels[Math.min(allModels.length - 1, 1)] || allModels[0];
   }
 
   if (tier === 'pro') {
-    // 🧠 DEEP THINKING CHAMPION: #1 deepseek/deepseek-r1 (671B CoT Reasoning)
     const targets = [
-      'gemini-3.8-pro',
-      'deepseek/deepseek-r1',
-      'claude-opus-5',
-      'gemini-2.5-pro',
-      'gpt-5.6-turbo',
+      'gemini-3-flash-preview',
+      'openai/gpt-oss-120b',
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'codestral-latest',
       'openrouter/free'
     ];
     for (const target of targets) {
@@ -1404,19 +1365,14 @@ function getBestModelForTier(tier, allModels) {
   return allModels[0];
 }
 
-function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], openRouterModels = [], cohereModels = [], mistralModels = [], sambaNovaModels = [], huggingFaceModels = [], nvidiaModels = [], zenmuxModels = [], anthropicModels = [], openaiModels = [], metaModels = [], microsoftModels = [], deepseekModels = [], githubModels = []) {
+function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], openRouterModels = [], cohereModels = [], mistralModels = [], nvidiaModels = [], zenmuxModels = [], metaModels = [], microsoftModels = [], githubModels = []) {
   const groups = {
     gemini: { title: '♊ Gemini API', items: [] },
-    openai: { title: '🟢 OpenAI API', items: [] },
-    anthropic: { title: '🔮 Anthropic API', items: [] },
     groq: { title: '⚡ Groq API', items: [] },
-    deepseek: { title: '🐳 DeepSeek API', items: [] },
     github: { title: '🐙 GitHub Models', items: [] },
     openrouter: { title: '🌐 OpenRouter API', items: [] },
     cohere: { title: '🌀 Cohere API', items: [] },
     mistral: { title: '🛡️ Mistral AI', items: [] },
-    sambanova: { title: '🧠 SambaNova API', items: [] },
-    huggingface: { title: '🤗 Hugging Face API', items: [] },
     nvidia: { title: '🟩 NVIDIA NIM API', items: [] },
     meta: { title: '♾️ Meta Llama API (NVIDIA NIM)', items: [] },
     microsoft: { title: '🪟 Microsoft Phi API (NVIDIA NIM)', items: [] },
@@ -1434,14 +1390,8 @@ function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], op
     // 1. Direct explicit catalog array checks
     if (geminiModels.includes(m)) {
       addOnce('gemini');
-    } else if (openaiModels.includes(m)) {
-      addOnce('openai');
-    } else if (anthropicModels.includes(m)) {
-      addOnce('anthropic');
     } else if (groqModels.includes(m)) {
       addOnce('groq');
-    } else if (deepseekModels.includes(m)) {
-      addOnce('deepseek');
     } else if (githubModels.includes(m)) {
       addOnce('github');
     } else if (openRouterModels.includes(m)) {
@@ -1450,10 +1400,6 @@ function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], op
       addOnce('cohere');
     } else if (mistralModels.includes(m)) {
       addOnce('mistral');
-    } else if (sambaNovaModels.includes(m)) {
-      addOnce('sambanova');
-    } else if (huggingFaceModels.includes(m)) {
-      addOnce('huggingface');
     } else if (nvidiaModels.includes(m)) {
       addOnce('nvidia');
     } else if (metaModels.includes(m)) {
@@ -1472,12 +1418,6 @@ function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], op
       addOnce('nvidia');
     } else if (name.startsWith('github/') || name.startsWith('azure/')) {
       addOnce('github');
-    } else if (!name.includes('/') && name.startsWith('deepseek')) {
-      addOnce('deepseek');
-    } else if (name.includes('claude')) {
-      addOnce('anthropic');
-    } else if (name.startsWith('gpt-') || name.startsWith('o1') || name.startsWith('o3') || name.startsWith('o4')) {
-      addOnce('openai');
     } else if (name.includes('groq')) {
       addOnce('groq');
     } else if (name.includes('gemini') || name.includes('gemma')) {
@@ -2797,14 +2737,9 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
     groq: "",
     cohere: "",
     nvidia: "",
-    sambaNova: "",
     mistral: "",
-    huggingFace: "",
     openRouter: "",
     zenmux: "",
-    anthropic: "",
-    openai: "",
-    deepseek: "",
     github: ""
   };
 
@@ -2812,14 +2747,9 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
   const [groqKey, setGroqKey] = useState(() => safeStorageGet('bhavya_global_groq_key') || safeStorageGet('bhavya_ai_groq_key') || safeStorageGet('bhavya_ai_groq_api_key') || SYSTEM_KEYS.groq);
   const [openRouterKey, setOpenRouterKey] = useState(() => safeStorageGet('bhavya_global_openrouter_key') || safeStorageGet('bhavya_ai_openrouter_key') || safeStorageGet('bhavya_ai_openrouter_api_key') || SYSTEM_KEYS.openRouter);
   const [cohereKey, setCohereKey] = useState(() =>  SYSTEM_KEYS.cohere);
-  const [huggingFaceKey, setHuggingFaceKey] = useState(() =>  SYSTEM_KEYS.huggingFace);
   const [mistralKey, setMistralKey] = useState(() =>  SYSTEM_KEYS.mistral);
-  const [sambaNovaKey, setSambaNovaKey] = useState(() =>  SYSTEM_KEYS.sambaNova);
   const [nvidiaKey, setNvidiaKey] = useState(() =>  SYSTEM_KEYS.nvidia);
   const [zenmuxKey, setZenmuxKey] = useState(() =>  SYSTEM_KEYS.zenmux);
-  const [anthropicKey, setAnthropicKey] = useState(() =>  SYSTEM_KEYS.anthropic);
-  const [openaiKey, setOpenaiKey] = useState(() =>  SYSTEM_KEYS.openai);
-  const [deepseekKey, setDeepseekKey] = useState(() => safeStorageGet('bhavya_global_deepseek_key') || safeStorageGet('deepseek_api_key') || SYSTEM_KEYS.deepseek);
   const [githubKey, setGithubKey] = useState(() => safeStorageGet('bhavya_global_github_key') || safeStorageGet('github_token') || SYSTEM_KEYS.github);
 
   // Sync to shared cross-app global storage whenever keys change (Pillar 1: Single Source of Truth)
@@ -2836,35 +2766,27 @@ export default function ChatInterface({ currentTheme, onThemeChange, username, u
       safeStorageSet('bhavya_ai_openrouter_key', openRouterKey);
       safeStorageSet('bhavya_global_openrouter_key', openRouterKey);
     }
-    if (deepseekKey) {
-      safeStorageSet('bhavya_global_deepseek_key', deepseekKey);
-    }
     if (githubKey) {
       safeStorageSet('bhavya_global_github_key', githubKey);
     }
-  }, [geminiKey, groqKey, openRouterKey, deepseekKey, githubKey]);
+  }, [geminiKey, groqKey, openRouterKey, githubKey]);
   const [customInstructions, setCustomInstructions] = useState(() => {
     const saved = null;
     return saved !== null ? saved : DEFAULT_CUSTOM_INSTRUCTIONS;
   });
 
-  // Full comprehensive model catalog across all 14 providers
+  // Full comprehensive model catalog across 8 free-tier providers
   const rawModels = [
     ...models,
     ...GEMINI_MODELS,
-    ...OPENAI_MODELS,
-    ...ANTHROPIC_MODELS,
     ...GROQ_MODELS,
     ...OPENROUTER_MODELS,
     ...COHERE_MODELS,
     ...MISTRAL_MODELS,
-    ...SAMBANOVA_MODELS,
-    ...HUGGINGFACE_MODELS,
     ...NVIDIA_MODELS,
     ...META_MODELS,
     ...MICROSOFT_MODELS,
     ...ZENMUX_MODELS,
-    ...DEEPSEEK_MODELS,
     ...GITHUB_MODELS
   ];
   // Absolute 100% duplicate immunity across all providers and tiers:
@@ -3171,19 +3093,9 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
             setCohereKey(cohere);
             
           }
-          const huggingface = data.huggingFaceKey || data["huggingface Key"] || data["huggingFace Key"];
-          if (huggingface) {
-            setHuggingFaceKey(huggingface);
-            
-          }
           const mistral = data.mistralKey || data["mistral Key"];
           if (mistral) {
             setMistralKey(mistral);
-            
-          }
-          const sambanova = data.sambaNovaKey || data["cloudSambaNova Key"] || data["sambaNova Key"];
-          if (sambanova) {
-            setSambaNovaKey(sambanova);
             
           }
           const nvidia = data.nvidiaKey || data["nvidia Key"];
@@ -3195,20 +3107,6 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
           if (zenmux) {
             setZenmuxKey(zenmux);
             
-          }
-          const anthropic = data.anthropicKey || data["anthropic Key"];
-          if (anthropic) {
-            setAnthropicKey(anthropic);
-            
-          }
-          const openai = data.openaiKey || data["openai Key"];
-          if (openai) {
-            setOpenaiKey(openai);
-            
-          }
-          const deepseek = data.deepseekKey || data["deepseek Key"];
-          if (deepseek) {
-            setDeepseekKey(deepseek);
           }
           const github = data.githubKey || data["github Key"];
           if (github) {
@@ -3465,7 +3363,7 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           geminiKey, groqKey, openRouterKey,
-          cohereKey, huggingFaceKey, mistralKey, sambaNovaKey, nvidiaKey, zenMuxKey: zenmuxKey, anthropicKey, openaiKey, deepseekKey, githubKey
+          cohereKey, mistralKey, nvidiaKey, zenMuxKey: zenmuxKey, githubKey
         })
       });
     } catch (e) {
@@ -4590,37 +4488,27 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
 
     let isGemini = autoVisionEngaged || GEMINI_MODELS.includes(effectiveModel) || effectiveModel.startsWith('gemini-') || effectiveModel.startsWith('gemma-');
     let isGroq = !autoVisionEngaged && (GROQ_MODELS.includes(effectiveModel) || effectiveModel.startsWith('qwen/') || effectiveModel.startsWith('meta-llama/'));
-    let isDeepSeek = !autoVisionEngaged && !effectiveModel.includes('/') && effectiveModel.startsWith('deepseek');
     let isGitHub = !autoVisionEngaged && (effectiveModel.startsWith('github/') || effectiveModel.startsWith('azure/'));
     let isCohere = !autoVisionEngaged && (COHERE_MODELS.includes(effectiveModel) || effectiveModel.startsWith('command-') || effectiveModel.startsWith('c4ai-'));
     let isMistral = !autoVisionEngaged && (MISTRAL_MODELS.includes(effectiveModel) || effectiveModel.startsWith('mistral') || effectiveModel.startsWith('codestral'));
-    let isSambaNova = !autoVisionEngaged && (SAMBANOVA_MODELS.includes(effectiveModel) || effectiveModel.startsWith('DeepSeek-') || effectiveModel.startsWith('Meta-Llama-'));
-    let isHuggingFace = !autoVisionEngaged && HUGGINGFACE_MODELS.includes(effectiveModel);
     let isNvidia = !autoVisionEngaged && (NVIDIA_MODELS.includes(effectiveModel) || META_MODELS.includes(effectiveModel) || MICROSOFT_MODELS.includes(effectiveModel) || effectiveModel.startsWith('nvidia/') || effectiveModel.startsWith('meta/') || effectiveModel.startsWith('microsoft/') || effectiveModel.startsWith('llama-3'));
-    let isZenMux = !autoVisionEngaged && (ZENMUX_MODELS.includes(effectiveModel) || effectiveModel.startsWith('x-ai/'));
-    let isAnthropic = !autoVisionEngaged && (ANTHROPIC_MODELS.includes(effectiveModel) || effectiveModel.startsWith('claude-'));
-    let isOpenAI = !autoVisionEngaged && (OPENAI_MODELS.includes(effectiveModel) || effectiveModel.startsWith('gpt-') || effectiveModel.startsWith('o1') || effectiveModel.startsWith('o3'));
-    let isOpenRouter = !autoVisionEngaged && (OPENROUTER_MODELS.includes(effectiveModel) || (effectiveModel.includes('/') && !isHuggingFace && !isZenMux && !isNvidia && !isGroq && !isGitHub));
+    let isZenMux = !autoVisionEngaged && (ZENMUX_MODELS.includes(effectiveModel) || effectiveModel.startsWith('x-ai/') || effectiveModel.startsWith('z-ai/'));
+    let isOpenRouter = !autoVisionEngaged && (OPENROUTER_MODELS.includes(effectiveModel) || (effectiveModel.includes('/') && !isZenMux && !isNvidia && !isGroq && !isGitHub));
 
     // Only treat model as local if explicitly installed on local Ollama
     const LOCAL_MODEL_IDS = ['berozgaar', 'llama3.2:3b', 'phi4-mini', 'moondream', 'minicpm-v'];
     const isKnownLocal = LOCAL_MODEL_IDS.includes(effectiveModel) || models.some(m => m && m.name && (m.name === effectiveModel || (typeof m.name === 'string' && m.name.split(':')[0] === effectiveModel)));
-    const isLocal = isKnownLocal && !isGemini && !isGroq && !isDeepSeek && !isGitHub && !isCohere && !isMistral && !isSambaNova && !isHuggingFace && !isNvidia && !isZenMux && !isAnthropic && !isOpenAI && !isOpenRouter;
+    const isLocal = isKnownLocal && !isGemini && !isGroq && !isGitHub && !isCohere && !isMistral && !isNvidia && !isZenMux && !isOpenRouter;
 
-    let isOpenAICompatible = isGroq || isOpenRouter || isCohere || isMistral || isSambaNova || isHuggingFace || isNvidia || isZenMux || isOpenAI || isDeepSeek || isGitHub;
+    let isOpenAICompatible = isGroq || isOpenRouter || isCohere || isMistral || isNvidia || isZenMux || isGitHub;
 
     const activeProviderName = isGemini ? 'gemini'
       : isGroq ? 'groq'
       : isOpenRouter ? 'openrouter'
       : isCohere ? 'cohere'
       : isMistral ? 'mistral'
-      : isSambaNova ? 'sambanova'
-      : isHuggingFace ? 'huggingface'
       : isNvidia ? 'nvidia'
       : isZenMux ? 'zenmux'
-      : isAnthropic ? 'anthropic'
-      : isOpenAI ? 'openai'
-      : isDeepSeek ? 'deepseek'
       : isGitHub ? 'github'
       : 'gemini';
 
@@ -4746,24 +4634,12 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       } else if (isMistral) {
         url = 'https://api.mistral.ai/v1/chat/completions';
         key = mistralKey || SYSTEM_KEYS.mistral;
-      } else if (isSambaNova) {
-        url = '/api/sambanova/v1/chat/completions';
-        key = sambaNovaKey || SYSTEM_KEYS.sambaNova;
-      } else if (isHuggingFace) {
-        url = '/api/huggingface/v1/chat/completions';
-        key = huggingFaceKey || SYSTEM_KEYS.huggingFace;
       } else if (isNvidia) {
         url = '/api/nvidia/chat/completions';
         key = nvidiaKey || SYSTEM_KEYS.nvidia;
       } else if (isZenMux) {
         url = '/api/zenmux/api/v1/chat/completions';
         key = zenmuxKey || SYSTEM_KEYS.zenmux;
-      } else if (isOpenAI) {
-        url = '/api/openai/chat/completions';
-        key = openaiKey || SYSTEM_KEYS.openai;
-      } else if (isDeepSeek) {
-        url = '/api/deepseek/chat/completions';
-        key = deepseekKey || safeStorageGet('bhavya_global_deepseek_key') || SYSTEM_KEYS.deepseek;
       } else if (isGitHub) {
         url = '/api/github/chat/completions';
         key = githubKey || safeStorageGet('bhavya_global_github_key') || SYSTEM_KEYS.github;
@@ -4802,7 +4678,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       if (finalModel === 'mistral') finalModel = 'codestral-latest';
       if (finalModel === 'llama-3.1-8b-instruct') finalModel = isNvidia ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : 'openai/gpt-oss-20b';
       if (finalModel === 'llama-3.1-70b-instruct') finalModel = isNvidia ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : 'openai/gpt-oss-120b';
-      if (finalModel === 'llama-3.3-70b-instruct') finalModel = isSambaNova ? 'gpt-oss-120b' : 'openai/gpt-oss-120b';
+      if (finalModel === 'llama-3.3-70b-instruct') finalModel = 'openai/gpt-oss-120b';
       
       // Override model for free or offline local models to OpenRouter free router
       if (finalModel === 'free' || finalModel === 'openrouter/free' || (isLocal && !isConnected)) {
@@ -4822,40 +4698,6 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
         temperature: effectiveTemperature,
         stream: true
       };
-    } else if (isAnthropic) {
-      url = '/api/anthropic/v1/messages';
-      headers['x-api-key'] = anthropicKey;
-      headers['anthropic-version'] = '2023-06-01';
-      delete headers['Authorization'];
-
-      const anthropicMessages = history.map(m => {
-        const allImgs = m.images && m.images.length > 0 ? m.images : (m.image ? [m.image] : []);
-        if (allImgs.length > 0 && modelSupportsVision(selectedModel)) {
-          const contentArray = [];
-          if (m.content && m.content.trim()) contentArray.push({ type: 'text', text: m.content });
-          else contentArray.push({ type: 'text', text: 'Analyze these images.' });
-          allImgs.forEach(img => {
-            const base64Data = img.split(',')[1] || img;
-            contentArray.push({
-              type: 'image',
-              source: { type: 'base64', media_type: 'image/jpeg', data: base64Data }
-            });
-          });
-          return { role: m.role, content: contentArray };
-        }
-        let textContent = m.content || "";
-        if (allImgs.length > 0) textContent += `\n[Image attached: User uploaded ${allImgs.length} screenshot(s)]`;
-        return { role: m.role, content: textContent };
-      });
-
-      bodyObj = {
-        model: selectedModel,
-        system: systemPrompt,
-        messages: anthropicMessages,
-        max_tokens: 8192,
-        temperature: effectiveTemperature,
-        stream: true
-      };
     } else {
       bodyObj = {
         model: selectedModel || 'llama3.2:3b',
@@ -4872,7 +4714,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
       let res;
       let primaryFailed = false;
       let primaryErrorMsg = '';
-      let activeStreamType = isGemini ? 'gemini' : isCohere ? 'cohere' : isAnthropic ? 'anthropic' : isOpenAICompatible ? 'openai_compatible' : 'local';
+      let activeStreamType = isGemini ? 'gemini' : isCohere ? 'cohere' : isOpenAICompatible ? 'openai_compatible' : 'local';
 
       const isMobileAppEnv = typeof window !== 'undefined' && (
         Boolean(window.Capacitor?.isNativePlatform?.()) ||
@@ -4951,74 +4793,6 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
               }
             } catch (e) {
               console.warn("Fast mode runner-up fallback error:", e);
-            }
-          }
-        }
-
-        // 2. Balanced Mode: Primary gemini-3.7-flash fails -> Runner-up gpt-4o
-        if (!fallbackSuccess && (selectedModel === 'gemini-3.7-flash' || (!isFastMode && thinkingMode !== 'deep' && isGemini))) {
-          const activeOpenAIKey = openaiKey || SYSTEM_KEYS.openai;
-          if (activeOpenAIKey) {
-            try {
-              console.log("⚖️ Balanced Mode Failover: Redirecting from gemini-3.7-flash to gpt-4o...");
-              const fbRes = await fetch('/api/openai/chat/completions', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${activeOpenAIKey}`
-                },
-                body: JSON.stringify({
-                  model: 'gpt-4o',
-                  messages: [
-                    { role: 'system', content: systemPrompt },
-                    ...history.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content || '') }))
-                  ],
-                  max_tokens: 8192,
-                  stream: true
-                })
-              });
-              if (fbRes.ok) {
-                res = fbRes;
-                fallbackSuccess = true;
-                activeStreamType = 'openai_compatible';
-              }
-            } catch (e) {
-              console.warn("Balanced mode runner-up fallback error:", e);
-            }
-          }
-        }
-
-        // 3. Deep Thinking Mode: Primary deepseek-r1 fails -> Runner-up claude-opus-5
-        if (!fallbackSuccess && (selectedModel === 'deepseek/deepseek-r1' || selectedModel.includes('r1'))) {
-          const activeAnthropicKey = anthropicKey || SYSTEM_KEYS.anthropic;
-          if (activeAnthropicKey) {
-            try {
-              console.log("🧠 Deep Thinking Failover: Redirecting from deepseek-r1 to claude-opus-5...");
-              const fbRes = await fetch('/api/anthropic/v1/messages', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-api-key': activeAnthropicKey,
-                  'anthropic-version': '2023-06-01'
-                },
-                body: JSON.stringify({
-                  model: 'claude-opus-5',
-                  system: systemPrompt,
-                  messages: history.filter(m => m.role === 'user' || m.role === 'assistant').map(m => ({
-                    role: m.role,
-                    content: typeof m.content === 'string' ? m.content : String(m.content || '')
-                  })),
-                  max_tokens: 8192,
-                  stream: true
-                })
-              });
-              if (fbRes.ok) {
-                res = fbRes;
-                fallbackSuccess = true;
-                activeStreamType = 'anthropic';
-              }
-            } catch (e) {
-              console.warn("Deep Thinking runner-up fallback error:", e);
             }
           }
         }
@@ -5519,12 +5293,9 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
         : isOpenRouter ? 'OpenRouter'
         : isCohere ? 'Cohere'
         : isMistral ? 'Mistral'
-        : isSambaNova ? 'SambaNova'
-        : isHuggingFace ? 'HuggingFace'
         : isNvidia ? 'NVIDIA'
         : isZenMux ? 'ZenMux'
-        : isAnthropic ? 'Anthropic'
-        : isOpenAI ? 'OpenAI'
+        : isGitHub ? 'GitHub'
         : null;
 
       const fallback = isAbort
@@ -5720,15 +5491,10 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
                 OPENROUTER_MODELS,
                 COHERE_MODELS,
                 MISTRAL_MODELS,
-                SAMBANOVA_MODELS,
-                HUGGINGFACE_MODELS,
                 NVIDIA_MODELS,
                 ZENMUX_MODELS,
-                ANTHROPIC_MODELS,
-                OPENAI_MODELS,
                 META_MODELS,
                 MICROSOFT_MODELS,
-                DEEPSEEK_MODELS,
                 GITHUB_MODELS
               );
 
@@ -6510,19 +6276,14 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
               {/* 2-column grid of provider cards */}
               <div style={{ display: 'grid', gridTemplateColumns: window.innerWidth <= 640 ? '1fr' : 'repeat(2, 1fr)', gap: '12px' }}>
                 {[
-                  { label: 'Gemini', icon: '♊', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'AIzaSy...', value: geminiKey, set: setGeminiKey, store: 'api_gemini', desc: 'Powers Gemini 2.5 Flash/Pro & Gemma models' },
-                  { label: 'Groq', icon: '⚡', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'gsk_...', value: groqKey, set: setGroqKey, store: 'api_groq', desc: 'Blazing-fast Llama 4, Qwen3 & more' },
-                  { label: 'NVIDIA NIM', icon: '🟩', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'nvapi-...', value: nvidiaKey, set: setNvidiaKey, store: 'api_nvidia', desc: 'Nemotron, DeepSeek, DiffusionGemma & more' },
-                  { label: 'ZenMux', icon: '✖️', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-ai-v1-...', value: zenmuxKey, set: setZenmuxKey, store: 'api_zenmux', desc: 'Grok 4.5 and X.AI models' },
-                  { label: 'OpenRouter', icon: '🌐', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-or-v1-...', value: openRouterKey, set: setOpenRouterKey, store: 'api_openrouter', desc: 'Claude, GPT-4o, DeepSeek R1 & 200+ models' },
+                  { label: 'Gemini', icon: '♊', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'AQ. / AIzaSy...', value: geminiKey, set: setGeminiKey, store: 'api_gemini', desc: 'Powers Gemini 2.5 Flash & Gemma models' },
+                  { label: 'Groq', icon: '⚡', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'gsk_...', value: groqKey, set: setGroqKey, store: 'api_groq', desc: 'Blazing-fast GPT-OSS 120B & Qwen 3.8' },
+                  { label: 'NVIDIA NIM', icon: '🟩', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'nvapi-...', value: nvidiaKey, set: setNvidiaKey, store: 'api_nvidia', desc: 'Nemotron 3.5 Lightning & Ultra' },
+                  { label: 'ZenMux', icon: '✖️', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-...', value: zenmuxKey, set: setZenmuxKey, store: 'api_zenmux', desc: 'GLM 4.7 Flash Free & X.AI models' },
+                  { label: 'OpenRouter', icon: '🌐', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-or-v1-...', value: openRouterKey, set: setOpenRouterKey, store: 'api_openrouter', desc: 'Free unified router across top open models' },
                   { label: 'Cohere', icon: '🌀', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'Insert key...', value: cohereKey, set: setCohereKey, store: 'api_cohere', desc: 'Command A+, Command R+, Aya Expanse' },
-                  { label: 'Anthropic', icon: '🔮', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-ant-api03-...', value: anthropicKey, set: setAnthropicKey, store: 'api_anthropic', desc: 'Claude Opus, Sonnet & Haiku — direct API' },
-                  { label: 'OpenAI', icon: '🟢', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-proj-...', value: openaiKey, set: setOpenaiKey, store: 'api_openai', desc: 'Direct GPT-4o, o1, o3-mini & more' },
-                  { label: 'Mistral AI', icon: '🛡️', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'Insert key...', value: mistralKey, set: setMistralKey, store: 'api_mistral', desc: 'Mistral Large, Codestral, Pixtral' },
-                  { label: 'SambaNova', icon: '🧠', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'Insert key...', value: sambaNovaKey, set: setSambaNovaKey, store: 'api_sambanova', desc: 'Llama 3.1 405B & 70B at ultra speed' },
-                  { label: 'DeepSeek AI', icon: '🐳', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'sk-...', value: deepseekKey, set: setDeepseekKey, store: 'api_deepseek', desc: 'DeepSeek V3 Chat & R1 Reasoner' },
-                  { label: 'GitHub Models', icon: '🐙', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'ghp_... / github_pat_...', value: githubKey, set: setGithubKey, store: 'api_github', desc: 'GPT-4o-mini, Phi-4 & GitHub Inference' },
-                  { label: 'Hugging Face', icon: '🤗', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'hf_...', value: huggingFaceKey, set: setHuggingFaceKey, store: 'api_huggingface', desc: 'Open-source models via Inference API' },
+                  { label: 'Mistral AI', icon: '🛡️', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'Insert key...', value: mistralKey, set: setMistralKey, store: 'api_mistral', desc: 'Codestral, Open Mistral Nemo' },
+                  { label: 'GitHub Models', icon: '🐙', color: isLightMode ? '#000000' : '#ffffff', bg: isLightMode ? '#f4f4f5' : '#121214', border: isLightMode ? '#e4e4e7' : '#27272a', placeholder: 'ghp_... / github_pat_...', value: githubKey, set: setGithubKey, store: 'api_github', desc: 'GPT-4o-mini, Phi-4 via GitHub Inference' },
                 ].map((p) => (
                   <div key={p.store} style={{
                     background: p.bg,
