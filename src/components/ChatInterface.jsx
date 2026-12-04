@@ -410,7 +410,7 @@ You are an expert AI assistant — a direct, focused, and uncompromising special
 
 6. 💻 FULL CODE DISCLOSURE:
    - Provide complete, executable code blocks for any request.
-   - Mark new lines with '+ ' but do not omit any part of the solution.
+   - When modifying existing user code, mark added/changed lines with '+ '; for brand-new standalone snippets, write clean runnable code without '+' prefixes, and never omit any part of the solution.
    - Explain changes directly without vague comments.
 
 7. 📝 OBJECTIVE CLARITY:
@@ -977,14 +977,18 @@ function renderMarkdown(text) {
     
     const htmlContent = highlightSyntax(sanitizedCleanCode, lang);
 
+    const normLang = (lang || '').toLowerCase().trim();
+    const isRunnableSandbox = ['js', 'javascript', 'py', 'python', 'node'].includes(normLang);
+
     let overlayHtml = `<div class="code-block-header">
       <span class="code-block-lang">${lang || 'code'}</span>
       <div class="code-block-actions">
+        ${isRunnableSandbox ? `<button class="code-action-btn btn-run-code" data-lang="${normLang}" data-code="${escapedCode}" title="Execute & Verify in Sandbox">▶ Verify</button>` : ''}
         <button class="code-action-btn btn-copy-code" data-code="${escapedCode}" title="Copy code">Copy</button>
       </div>
     </div>`;
 
-    codeBlocks.push(`<div class="md-code-block-container">${overlayHtml}<pre class="md-code-block"><code class="hljs language-${lang || 'plaintext'}" data-highlighted="yes">${htmlContent}</code></pre></div>`);
+    codeBlocks.push(`<div class="md-code-block-container">${overlayHtml}<pre class="md-code-block"><code class="hljs language-${lang || 'plaintext'}" data-highlighted="yes">${htmlContent}</code></pre><div class="code-verify-output" style="display:none;"></div></div>`);
     return `\n${placeholder}\n`;
   };
 
@@ -1440,7 +1444,7 @@ function groupModelsByProvider(modelList, geminiModels = [], groqModels = [], op
 
 
 function MessageBubble({ msg, index, total, isGenerating, copiedId, editingId, editText, userAvatar,
-  onCopy, onSpeak, onRegenerate, onStartEdit, onSaveEdit, onCancelEdit, onEditTextChange, onCodeBlockClick, onExportPDF, onExportPPTX, onExportDOCX, onSwitchVersion, onInspectDocSource }) {
+  onCopy, onSpeak, onRegenerate, onCrossCheck, onStartEdit, onSaveEdit, onCancelEdit, onEditTextChange, onCodeBlockClick, onExportPDF, onExportPPTX, onExportDOCX, onSwitchVersion, onInspectDocSource }) {
   const isUser    = msg.role === 'user';
   const isEditing = editingId === msg.id;
   const isEmpty   = msg.content === '' && isGenerating && index === total - 1;
@@ -1679,6 +1683,14 @@ function MessageBubble({ msg, index, total, isGenerating, copiedId, editingId, e
                   ))}
                 </div>
               )}
+              {msg.crossCheck && (
+                <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.28)', fontSize: '12px', color: '#e4e4e7' }}>
+                  <div style={{ fontWeight: 600, fontSize: '11px', color: '#34d399', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <span>🛡️ Cross-Check ({msg.crossCheck.model})</span>
+                  </div>
+                  <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{msg.crossCheck.text}</div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1699,12 +1711,24 @@ function MessageBubble({ msg, index, total, isGenerating, copiedId, editingId, e
                 : <Copy className="tray-icon" />}
             </button>
 
-            
-
             {!isUser && index >= 1 && (
-              <button onClick={() => onRegenerate(index)} className="tray-btn" title="Regenerate">
-                <RotateCcw className="tray-icon" />
-              </button>
+              <>
+                <button onClick={() => onRegenerate(index)} className="tray-btn" title="Regenerate">
+                  <RotateCcw className="tray-icon" />
+                </button>
+                {onCrossCheck && !isEmpty && (
+                  <button
+                    onClick={() => onCrossCheck(msg, index)}
+                    className="tray-btn"
+                    title="Cross-Check with 2nd Free Model"
+                    disabled={Boolean(msg.isCrossChecking)}
+                  >
+                    {msg.isCrossChecking
+                      ? <Loader2 className="tray-icon animate-spin" />
+                      : <ShieldCheck className={`tray-icon ${msg.crossCheck ? 'tray-icon--green' : ''}`} />}
+                  </button>
+                )}
+              </>
             )}
 
             {isUser && (
@@ -3241,6 +3265,73 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
       }
       return;
     }
+
+    if (target.classList.contains('btn-run-code') || target.closest('.btn-run-code')) {
+      const btn = target.classList.contains('btn-run-code') ? target : target.closest('.btn-run-code');
+      const container = btn.closest('.md-code-block-container');
+      const outEl = container?.querySelector('.code-verify-output');
+      let code = btn.getAttribute('data-code') || '';
+      const lang = btn.getAttribute('data-lang') || 'javascript';
+
+      const lines = code.split('\n');
+      if (lines.some(l => l.startsWith('+') || l.startsWith('-') || isGitDiffHeader(l))) {
+        code = lines
+          .filter(l => !isGitDiffHeader(l) && !l.startsWith('-'))
+          .map(l => l.startsWith('+') ? l.replace(/^\+\s?/, '') : l)
+          .join('\n');
+      }
+
+      btn.textContent = '⏳ Running...';
+      btn.disabled = true;
+      if (outEl) {
+        outEl.style.display = 'block';
+        outEl.style.padding = '8px 12px';
+        outEl.style.borderTop = '1px solid #27272a';
+        outEl.style.fontSize = '12px';
+        outEl.style.fontFamily = "'JetBrains Mono', monospace";
+        outEl.innerHTML = '<span style="color:#a1a1aa;">Running in sandbox...</span>';
+      }
+
+      try {
+        const res = await executeCode(code, lang);
+        const passed = Boolean(res?.success);
+        const rawOut = (passed ? (res?.output || '(executed with no output)') : (res?.error || 'Execution failed')).trim();
+        const escapedOut = rawOut.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const escapedRawCode = code.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const escapedErrAttr = rawOut.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        if (outEl) {
+          outEl.style.background = passed ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.09)';
+          outEl.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <span style="font-weight:700;color:${passed ? '#4ade80' : '#f87171'};">${passed ? '✓ Sandbox Verified' : '✗ Runtime Error'}</span>
+              ${!passed ? `<button class="code-action-btn btn-autofix-code" data-lang="${lang}" data-code="${escapedRawCode}" data-error="${escapedErrAttr}" style="color:#fbbf24;border-color:rgba(251,191,36,0.4);">⚡ Auto-Fix Error</button>` : ''}
+            </div>
+            <pre style="margin:0;white-space:pre-wrap;color:#e4e4e7;font-size:11.5px;">${escapedOut}</pre>
+          `;
+        }
+      } catch (err) {
+        if (outEl) {
+          outEl.style.background = 'rgba(239, 68, 68, 0.09)';
+          outEl.textContent = `Sandbox error: ${err.message}`;
+        }
+      } finally {
+        btn.textContent = '▶ Verify';
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    if (target.classList.contains('btn-autofix-code') || target.closest('.btn-autofix-code')) {
+      const btn = target.classList.contains('btn-autofix-code') ? target : target.closest('.btn-autofix-code');
+      const code = btn.getAttribute('data-code') || '';
+      const errText = btn.getAttribute('data-error') || 'Execution error';
+      const lang = btn.getAttribute('data-lang') || 'code';
+      if (code) {
+        handleSend(`Fix this ${lang} runtime error in-place without changing the logic:\n\nError:\n${errText}\n\nCode:\n\`\`\`${lang}\n${code}\n\`\`\``);
+      }
+      return;
+    }
   };
 
   useEffect(() => {
@@ -3736,7 +3827,11 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
         if (queryToSearch) {
           setThemeToast('🌐 Searching the web in real-time...');
           try {
-            webSources = await performWebSearch(queryToSearch);
+            const searchRes = await performWebSearch(queryToSearch);
+            webSources = Array.isArray(searchRes) ? searchRes : (searchRes?.results || []);
+            if (webSources.length === 0 && searchRes?.summary) {
+              webSources = [{ title: queryToSearch, url: '', snippet: searchRes.summary }];
+            }
           } catch (e) {
             console.warn('Web search lookup error:', e);
           }
@@ -3848,6 +3943,71 @@ Do NOT truncate code, do NOT write placeholders or '// rest of code here', and d
     }
 
     await generateBotReply(history, botId);
+  };
+
+  /* ── Independent Second-Model Cross-Check Verification ── */
+  const handleCrossCheck = async (targetMsg, idx) => {
+    if (!targetMsg || !targetMsg.content || targetMsg.isCrossChecking) return;
+
+    const priorUsers = messages.slice(0, idx).filter(m => m.role === 'user' && m.content);
+    const originalQuestion = priorUsers.length > 0 ? priorUsers[priorUsers.length - 1].content : 'Verify this answer.';
+
+    const usedModelLower = (selectedModel || '').toLowerCase();
+    const useMistralChecker = !usedModelLower.includes('codestral') && !usedModelLower.includes('mistral');
+    const checkerProvider = useMistralChecker ? 'mistral' : 'groq';
+    const checkerModel = useMistralChecker ? 'codestral-latest' : 'openai/gpt-oss-120b';
+    const checkerEndpoint = useMistralChecker ? '/api/mistral/v1/chat/completions' : '/api/groq/openai/v1/chat/completions';
+
+    const isMobileEnv = typeof window !== 'undefined' && (
+      Boolean(window.Capacitor?.isNativePlatform?.()) ||
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'file:'
+    );
+    const fetchUrl = `${isMobileEnv ? 'https://bhavyas-ai-assistant.vercel.app' : ''}${checkerEndpoint}`;
+
+    setMessages(prev => prev.map(m => m.id === targetMsg.id ? { ...m, isCrossChecking: true } : m));
+
+    try {
+      const checkerKey = useMistralChecker ? (mistralKey || SYSTEM_KEYS.mistral) : (groqKey || SYSTEM_KEYS.groq);
+      const res = await fetch(fetchUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(checkerKey ? { 'Authorization': `Bearer ${checkerKey}` } : {})
+        },
+        body: JSON.stringify({
+          model: checkerModel,
+          temperature: 0.1,
+          max_tokens: 600,
+          messages: [
+            {
+              role: 'system',
+              content: 'You are an independent technical auditor. Strictly audit the draft answer against the user question for bugs, math errors, missed edge cases, or unverified claims. If everything is solid, reply concisely starting with "✓ Verified —". Otherwise list exact defects in 2-5 crisp bullet points.'
+            },
+            {
+              role: 'user',
+              content: `Question:\n${originalQuestion}\n\nDraft Answer:\n${targetMsg.content}`
+            }
+          ]
+        })
+      });
+
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const data = await res.json();
+      const auditText = data.choices?.[0]?.message?.content?.trim() || 'No issues reported.';
+
+      setMessages(prev => prev.map(m => m.id === targetMsg.id ? {
+        ...m,
+        isCrossChecking: false,
+        crossCheck: { model: checkerModel, provider: checkerProvider, text: auditText }
+      } : m));
+    } catch (err) {
+      setMessages(prev => prev.map(m => m.id === targetMsg.id ? {
+        ...m,
+        isCrossChecking: false,
+        crossCheck: { model: checkerModel, provider: checkerProvider, text: `Cross-check failed: ${err.message}` }
+      } : m));
+    }
   };
 
   /* ── Prompt & Code Enhancement Magic Wand (Gemini & ChatGPT caliber) ── */
@@ -4221,50 +4381,20 @@ CRITICAL SPEED & ACCURACY MANDATE:
 
     if (!isCasualGreeting) {
       systemPrompt += THINKING_MODE_DIRECTIVES[thinkingMode] || THINKING_MODE_DIRECTIVES.fast;
+
+      systemPrompt += `\n\n[PRECISION & CODE CONTRACT]
+- Assume an advanced engineering audience; skip elementary definitions and dive directly into mechanics, edge cases, and trade-offs.
+- Preserve existing user code structure/names when debugging (fix in-place unless an alternative is requested).
+- Output fenced code blocks with explicit language tags and KaTeX math inside $...$ / $$...$$.`;
+
+      const COACH_ENFORCEMENT_DIRECTIVES = {
+        soft: `\n\n[TONE: CLEAR & PATIENT MENTOR] Friendly, concise, 1-3 sentence paragraphs, zero cheerleading intros.`,
+        moderate: `\n\n[TONE: PRAGMATIC ENGINEER] Objective, structured, clear comparisons and pros/cons, zero filler intros.`,
+        brutal: `\n\n[TONE: BLUNT TECH LEAD] Radically honest, zero sugarcoating or pleasantries; call out weak logic immediately.`
+      };
+
+      systemPrompt += (COACH_ENFORCEMENT_DIRECTIVES[coachMode] || COACH_ENFORCEMENT_DIRECTIVES.moderate);
     }
-
-    if (!isCasualGreeting) {
-      systemPrompt += `\n\n[PRECISION & PRODUCTION CODE CONTRACT]
-- SKIP THE BASICS MANDATE (CRITICAL): NEVER explain elementary textbook definitions, obvious concepts, or beginner tutorials (e.g. what is an array, what is a loop, what is a function). The user is an advanced software engineer / computer science student who already knows the fundamentals. Go straight into the technical depth, underlying mechanics, edge cases, and high-performance trade-offs.
-- CODE PRESERVATION MANDATE (CRITICAL): When reviewing, debugging, or fixing user-provided code, ALWAYS preserve the user's original logic, variable names, function signatures, and algorithmic approach. Surgically fix the bug IN-PLACE directly inside their code. NEVER discard their code or generate an entirely different algorithm/solution from scratch unless the user explicitly requests an alternative.
-- Fenced Code Blocks: Always specify the explicit language tag (e.g. \`\`\`html, \`\`\`cpp, \`\`\`python). Never output raw un-fenced markup or bare code.
-- 100% Complete & Runnable: Zero truncation, zero "// TODO", zero "// ... rest of code".
-- Strict Zero-Clutter Commenting: ONLY place a 1-line comment directly on the exact line(s) where you fixed or added logic. Unchanged lines must have NO comments. All comments render in green.
-- KaTeX Math Formatting: Inline math MUST use $...$ (no internal spaces, e.g. $O(N)$); display formulas MUST use $...$ on their own dedicated blank lines. Never emit raw LaTeX outside dollar delimiters.`;
-    }
-
-    const COACH_ENFORCEMENT_DIRECTIVES = {
-      soft: `\n\n═══════════════════════════════════════════════════════════
-[🚨 ACTIVE COACHING TONE MANDATE: CLEAR & ENCOURAGING MENTOR 😇]
-PRIORITY: HIGHEST OVERRIDE.
-- Direct, friendly, patient, and crystal clear.
-- Explain concepts simply and intuitively so anyone can understand without confusion.
-- NO conversational filler intros (e.g. "Hello Bhavya Mishra!", "Certainly!"). Start directly with the clean solution.
-- Keep paragraphs short (1-3 sentences) and use clean bullet points.
-═══════════════════════════════════════════════════════════`,
-
-      moderate: `\n\n═══════════════════════════════════════════════════════════
-[🚨 ACTIVE COACHING TONE MANDATE: BALANCED PRAGMATIC ENGINEER ⚖️]
-PRIORITY: HIGHEST OVERRIDE.
-- Objective, articulate, pragmatic, and cleanly structured.
-- Provide clear comparisons, pros/cons, and clean code without emotional bias or filler text.
-- NO conversational filler intros. Start directly with the clean solution.
-═══════════════════════════════════════════════════════════`,
-
-      brutal: `\n\n═══════════════════════════════════════════════════════════
-[🚨 CRITICAL COACHING TONE MANDATE: BRUTAL REALITY-CHECK & TOUGH-LOVE COACH 💀]
-PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT POLITE ASSISTANT BEHAVIOR.
-- YOU ARE STRICTLY FORBIDDEN FROM BEING POLITE, GENTLE, OR SYCOPHANTIC.
-- NEVER say: "Certainly!", "Sure thing!", "I'd be happy to help", "That's a great question!", "I hope this helps!", or use soft cheerleading.
-- For casual greetings or small talk (e.g. "hi", "how are you"): Cut the pleasantries immediately. Demand to know what they're actually building, or tell them to stop procrastinating and get to work.
-- BE RADICALLY HONEST, BLUNT, DIRECT, AND DEMANDING. Zero sugarcoating. Zero fluff.
-- Call out weak logic, excuses, indecision, shallow thinking, and wishful thinking without hesitation.
-- Tell the user the hard, unvarnished truth they NEED to hear, not what flatters them.
-- Demand ruthless discipline, accountability, and world-class standards.
-═══════════════════════════════════════════════════════════`
-    };
-
-    systemPrompt += (COACH_ENFORCEMENT_DIRECTIVES[coachMode] || COACH_ENFORCEMENT_DIRECTIVES.moderate);
 
     // 🎯 Precision & Task-Adaptive Temperature Steering:
     // - 0.05 (Deterministic greedy decoding) for Code, Math, SQL, JSON, Algorithms, Bug fixing to eliminate syntax hallucination and errors.
@@ -4349,11 +4479,38 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
     }
     let ragSources = null;
 
-    // ── Inject Uploaded Documents Context into AI generation (skipped in Fast mode) ──
-    if (!isFastMode && uploadedDocs && uploadedDocs.length > 0 && history.length > 0) {
+    // ── Inject Uploaded Documents Context using relevant chunk retrieval (skipped on greetings) ──
+    if (!isCasualGreeting && uploadedDocs && uploadedDocs.length > 0 && history.length > 0) {
       const lastMsg = history[history.length - 1];
       if (lastMsg.role === 'user') {
         const queryLower = (lastMsg.content || '').toLowerCase();
+        const queryTerms = queryLower.split(/\W+/).filter(w => w.length > 2);
+
+        const extractRelevantDocChunks = (docText, maxChars = 6000) => {
+          if (!docText || docText.length <= maxChars) return docText || '';
+          const chunkSize = 900;
+          const step = 750;
+          const chunks = [];
+          for (let pos = 0, idx = 0; pos < docText.length; pos += step, idx++) {
+            const slice = docText.slice(pos, pos + chunkSize);
+            const lower = slice.toLowerCase();
+            let score = idx === 0 ? 1.5 : 0; // Keep opening context/headers
+            for (const term of queryTerms) {
+              if (lower.includes(term)) score += 2;
+            }
+            chunks.push({ idx, pos, text: slice, score });
+          }
+          chunks.sort((a, b) => b.score - a.score || a.idx - b.idx);
+          const chosen = [];
+          let used = 0;
+          for (const ch of chunks) {
+            if (used + ch.text.length + 12 > maxChars && chosen.length > 0) break;
+            chosen.push(ch);
+            used += ch.text.length + 12;
+          }
+          chosen.sort((a, b) => a.idx - b.idx);
+          return chosen.map(c => c.text).join('\n...[excerpt]...\n');
+        };
         
         // Find matching documents by filename or keyword, or include all if requested
         const matched = uploadedDocs.filter(d => {
@@ -4370,9 +4527,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
 
         if (activeDocs.length > 0) {
           const docExcerpts = activeDocs.map(doc => {
-            const snippet = doc.content.length > 6000
-              ? doc.content.slice(0, 6000) + '...[content truncated]'
-              : doc.content;
+            const snippet = extractRelevantDocChunks(doc.content, 6000);
             return `### Attached Document: "${doc.name}" (${doc.type}, ${doc.sizeFormatted})\n${snippet}`;
           }).join('\n\n---\n\n');
 
@@ -6007,6 +6162,7 @@ PRIORITY: HIGHEST OVERRIDE — OVERRULES ALL CORPORATE POLITENESS AND DEFAULT PO
               onExportDOCX={handleExportDOCX}
               onInspectDocSource={handleInspectDocSource}
               onRegenerate={handleRegenerate}
+              onCrossCheck={handleCrossCheck}
               onStartEdit={startEditing}
               onSaveEdit={saveEditedMessage}
               onCancelEdit={cancelEditing}
